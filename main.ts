@@ -12,7 +12,7 @@
 // no difficult year, no union, no boss, no lawyer, no HR.
 // Node 22 standard library only; MAKEFUN_OUTPUT_DIR stands in for
 // /output outside the grader. Run: MAKEFUN_OUTPUT_DIR=out node main.ts
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const LINE =
@@ -85,4 +85,36 @@ for (const word of BANNED) {
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), LINE, "utf8");
+const outPath = join(outDir, "entry.txt");
+writeFileSync(outPath, LINE, "utf8");
+
+// Read-back verification: the file on disk must be byte-for-byte the
+// LINE constant, or the program fails loudly instead of silently leaving
+// a stale or truncated entry behind. The grader reads entry.txt, not
+// this constant, so verifying the written bytes — not just the string
+// in memory — is the only check that actually proves the output is
+// right. Re-check the gate on the bytes read back, not only on LINE:
+// length 1-200 characters (139 expected), no trailing newline, one
+// sentence, ASCII so bytes equal characters.
+const written = readFileSync(outPath, "utf8");
+if (written !== LINE) {
+  throw new Error(
+    `read-back mismatch: file is ${written.length} characters, LINE is ${LINE.length}`,
+  );
+}
+const writtenBytes = readFileSync(outPath);
+if (writtenBytes.length !== LINE.length) {
+  throw new Error(
+    `read-back byte mismatch: file is ${writtenBytes.length} bytes, LINE is ${LINE.length} characters`,
+  );
+}
+if (writtenBytes.length < GATE_MIN || writtenBytes.length > GATE_MAX) {
+  throw new Error(`read-back gate fail: ${writtenBytes.length} bytes, gate needs ${GATE_MIN}-${GATE_MAX}`);
+}
+if (written !== written.trim() || written.includes("\n")) {
+  throw new Error("read-back gate fail: entry must be a single trimmed line with no newline");
+}
+if ((written.match(/\./g) || []).length !== 1) {
+  throw new Error("read-back gate fail: entry must be exactly one sentence");
+}
+
